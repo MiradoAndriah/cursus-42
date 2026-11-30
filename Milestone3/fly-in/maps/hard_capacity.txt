@@ -1,0 +1,26 @@
+# Hard: capacity hell, 12 drones
+nb_drones: 12
+start_hub: start 0 0 [color=green]
+hub: in1 1 1 [color=blue max_drones=2]
+hub: in2 1 -1 [color=blue max_drones=2]
+hub: mid1 2 1 [color=cyan]
+hub: mid2 2 0 [color=cyan max_drones=3]
+hub: mid3 2 -1 [color=cyan]
+hub: slowA 3 2 [zone=restricted color=red]
+hub: neck 3 0 [color=yellow max_drones=2]
+hub: slowB 3 -2 [zone=restricted color=red]
+hub: pri 4 0 [zone=priority color=lime max_drones=3]
+end_hub: goal 5 0 [color=red]
+connection: start-in1 [max_link_capacity=2]
+connection: start-in2 [max_link_capacity=2]
+connection: in1-mid1
+connection: in1-mid2
+connection: in2-mid2
+connection: in2-mid3
+connection: mid1-slowA [max_link_capacity=2]
+connection: mid2-neck [max_link_capacity=2]
+connection: mid3-slowB [max_link_capacity=2]
+connection: slowA-goal [max_link_capacity=2]
+connection: slowB-goal [max_link_capacity=2]
+connection: neck-pri [max_link_capacity=2]
+connection: pri-goal [max_link_capacity=3]

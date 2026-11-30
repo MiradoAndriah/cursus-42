@@ -1,0 +1,33 @@
+# Hard: ultimate challenge, 15 drones
+nb_drones: 15
+start_hub: start 0 0 [color=green]
+hub: g1 1 2 [color=orange]
+hub: g2 1 0 [color=orange max_drones=2]
+hub: g3 1 -2 [color=orange]
+hub: w1 2 2 [color=blue max_drones=2]
+hub: w2 2 -2 [color=blue max_drones=2]
+hub: p1 3 2 [zone=priority color=cyan]
+hub: p2 4 2 [zone=priority color=cyan]
+hub: r1 2 0 [zone=restricted color=red]
+hub: r2 3 0 [zone=restricted color=red]
+hub: r3 4 0 [zone=restricted color=red]
+hub: s1 3 -2 [color=gray max_drones=3]
+hub: conv 5 0 [color=yellow max_drones=3]
+hub: bottleneck 6 0 [color=orange max_drones=2]
+end_hub: goal 7 0 [color=green]
+connection: start-g1
+connection: start-g2 [max_link_capacity=2]
+connection: start-g3
+connection: g1-w1
+connection: w1-p1
+connection: p1-p2
+connection: p2-conv
+connection: g2-r1
+connection: r1-r2
+connection: r2-r3
+connection: r3-conv
+connection: g3-w2
+connection: w2-s1
+connection: s1-conv [max_link_capacity=2]
+connection: conv-bottleneck [max_link_capacity=2]
+connection: bottleneck-goal [max_link_capacity=2]

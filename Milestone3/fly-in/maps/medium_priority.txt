@@ -1,0 +1,22 @@
+# Medium: priority puzzle, 5 drones
+nb_drones: 5
+start_hub: start 0 0 [color=green]
+hub: gate 1 0 [color=yellow max_drones=2]
+hub: fast1 2 1 [zone=priority color=cyan max_drones=2]
+hub: fast2 3 1 [zone=priority color=cyan max_drones=2]
+hub: shortcut 2 -1 [zone=restricted color=red]
+hub: slow1 2 0 [color=blue]
+hub: slow2 3 0 [color=blue]
+hub: obstacle 3 -1 [zone=blocked color=gray]
+end_hub: goal 4 0 [color=red]
+connection: start-gate [max_link_capacity=2]
+connection: gate-fast1 [max_link_capacity=2]
+connection: fast1-fast2 [max_link_capacity=2]
+connection: fast2-goal [max_link_capacity=2]
+connection: gate-shortcut
+connection: shortcut-goal
+connection: gate-slow1
+connection: slow1-slow2
+connection: slow2-goal
+connection: shortcut-obstacle
+connection: slow2-obstacle

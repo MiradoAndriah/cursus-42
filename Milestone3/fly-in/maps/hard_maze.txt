@@ -1,0 +1,37 @@
+# Hard: maze with blocked zones, restricted zones and bottlenecks, 8 drones
+nb_drones: 8
+start_hub: start 0 0 [color=green]
+hub: a1 1 0 [color=blue max_drones=2]
+hub: a2 2 0 [color=blue]
+hub: a3 3 0 [zone=restricted color=red]
+hub: a4 4 0 [color=blue]
+hub: b1 1 1 [color=cyan]
+hub: b2 2 1 [zone=priority color=cyan max_drones=2]
+hub: b3 3 1 [color=cyan]
+hub: b4 4 1 [color=cyan]
+hub: c1 1 -1 [color=orange]
+hub: c2 2 -1 [color=orange]
+hub: c3 3 -1 [zone=blocked color=gray]
+hub: c4 4 -1 [color=orange]
+hub: wall 5 1 [zone=blocked color=gray]
+end_hub: goal 6 0 [color=yellow]
+connection: start-a1 [max_link_capacity=2]
+connection: start-b1
+connection: start-c1
+connection: a1-a2
+connection: a2-a3
+connection: a3-a4
+connection: a1-b1
+connection: b1-b2
+connection: b2-b3 [max_link_capacity=2]
+connection: b3-b4
+connection: a2-b2
+connection: c1-c2
+connection: c2-c3
+connection: c3-c4
+connection: c2-a2
+connection: a4-goal
+connection: b4-goal
+connection: c4-goal
+connection: b4-wall
+connection: a4-b4

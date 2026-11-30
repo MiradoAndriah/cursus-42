@@ -1,0 +1,24 @@
+# Medium: dead end trap, 5 drones
+nb_drones: 5
+start_hub: start 0 0 [color=green]
+hub: entry 1 0 [color=yellow max_drones=2]
+hub: trap1 2 3 [color=gray]
+hub: trap2 3 3 [color=gray]
+hub: trap3 4 3 [color=gray]
+hub: lane1 2 0 [color=blue]
+hub: lane2 3 0 [color=blue]
+hub: detour1 2 -2 [color=orange]
+hub: detour2 3 -2 [color=orange]
+hub: detour3 4 -2 [color=orange]
+end_hub: goal 5 0 [color=red]
+connection: start-entry [max_link_capacity=2]
+connection: entry-trap1
+connection: trap1-trap2
+connection: trap2-trap3
+connection: entry-lane1
+connection: lane1-lane2
+connection: lane2-goal
+connection: entry-detour1
+connection: detour1-detour2
+connection: detour2-detour3
+connection: detour3-goal

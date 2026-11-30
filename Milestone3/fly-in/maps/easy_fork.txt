@@ -1,0 +1,12 @@
+# Easy: simple fork, 4 drones
+nb_drones: 4
+start_hub: start 0 0 [color=green]
+hub: junction 1 0 [color=yellow]
+hub: pathA 2 1 [color=blue]
+hub: pathB 2 -1 [color=blue]
+end_hub: goal 3 0 [color=red]
+connection: start-junction
+connection: junction-pathA
+connection: junction-pathB
+connection: pathA-goal
+connection: pathB-goal

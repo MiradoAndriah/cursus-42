@@ -1,0 +1,9 @@
+# Easy: basic capacity, 4 drones
+nb_drones: 4
+start_hub: start 0 0 [color=green]
+hub: hubA 1 0 [color=cyan max_drones=2]
+hub: hubB 2 0 [color=cyan max_drones=2]
+end_hub: goal 3 0 [color=red]
+connection: start-hubA [max_link_capacity=2]
+connection: hubA-hubB [max_link_capacity=2]
+connection: hubB-goal [max_link_capacity=2]
