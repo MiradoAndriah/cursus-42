@@ -10,6 +10,29 @@ from src import (
 )
 
 
+def find_function_definition(
+    chosen_name: str,
+    functions: list[FunctionDefinition],
+) -> FunctionDefinition:
+    """Find a function definition by its name.
+
+    Args:
+        chosen_name: Name of the function to find.
+        functions: Available function definitions.
+
+    Returns:
+        The function definition matching ``chosen_name``.
+
+    Raises:
+        ValueError: If no function has the requested name.
+    """
+    for func in functions:
+        if func.name == chosen_name:
+            return func
+
+    raise ValueError(f"Function {chosen_name!r} is not found")
+
+
 def generate_function_call(
     model: Small_LLM_Model,
     ids_list: list[int],
@@ -37,40 +60,76 @@ def generate_function_call(
             unsupported type.
     """
     all_names = [func.name for func in all_functions]
-    chosen_name = get_fullname_func(model, ids_list, all_names, id_to_token)
 
-    func_def = next(
-        (func for func in all_functions if func.name == chosen_name),
-        None,
+    chosen_name = get_fullname_func(
+        model,
+        ids_list,
+        all_names,
+        id_to_token,
     )
-    if func_def is None:
-        raise ValueError(f"Function {chosen_name!r} is not found")
 
-    add_fixed_text(model, ids_list, ', "parameters": {')
-    result = f'{{"name": "{chosen_name}", "parameters": {{'
+    func_def = find_function_definition(
+        chosen_name,
+        all_functions,
+    )
+
+    result = (
+        '{"name": "'
+        + chosen_name
+        + add_fixed_text(
+            model,
+            ids_list,
+            '", "parameters": {',
+        )
+    )
 
     parameter_names = list(func_def.parameters.keys())
-    generators = {
-        "number": generate_number_value,
-        "string": generate_string_value,
-        "boolean": generate_bool_value,
-    }
 
     for index, parameter_name in enumerate(parameter_names):
-        add_fixed_text(model, ids_list, f'"{parameter_name}": ')
-
         parameter_type = func_def.parameters[parameter_name].type
-        generator = generators.get(parameter_type)
-        if generator is None:
+
+        add_fixed_text(
+            model,
+            ids_list,
+            f'"{parameter_name}":'
+            + ("" if parameter_type == "number" else " "),
+        )
+
+        if parameter_type == "number":
+            value = generate_number_value(
+                model,
+                ids_list,
+                id_to_token,
+            )
+        elif parameter_type == "string":
+            value = generate_string_value(
+                model,
+                ids_list,
+                id_to_token,
+            )
+        elif parameter_type == "boolean":
+            value = generate_bool_value(
+                model,
+                ids_list,
+                id_to_token,
+            )
+        else:
             raise ValueError(f"Unsupported parameter type: {parameter_type!r}")
 
-        value = generator(model, ids_list, id_to_token)
         result += f'"{parameter_name}": {value}'
 
         if index < len(parameter_names) - 1:
-            add_fixed_text(model, ids_list, ", ")
+            add_fixed_text(
+                model,
+                ids_list,
+                ", ",
+            )
             result += ", "
 
-    result += add_fixed_text(model, ids_list, "}}")
+    result += add_fixed_text(
+        model,
+        ids_list,
+        "}}",
+    )
 
     return result

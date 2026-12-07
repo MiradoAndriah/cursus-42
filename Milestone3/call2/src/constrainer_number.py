@@ -1,78 +1,99 @@
+import re
+
 from llm_sdk import Small_LLM_Model
 
-from src.constrainer_func import get_valid_function_names
+_NUMBER_PREFIX = re.compile(
+    r"^(-|-?(0|[1-9][0-9]*)"
+    r"(\.([0-9]+([eE][+-]?[0-9]*)?)?|[eE][+-]?[0-9]*)?)?$"
+)
+_NUMBER_FULL = re.compile(r"^-?(0|[1-9][0-9]*)(\.[0-9]+)?([eE][+-]?[0-9]+)?$")
 
 
-def is_plausible_number_start(text: str) -> bool:
-    """Check whether text can represent the beginning of a number.
-
-    The text is considered valid if it can already be converted to a float,
-    or if appending "0" makes it convertible to a float.
-
-    Args:
-        text: Text generated so far.
-
-    Returns:
-        True if the text can represent a valid or potentially valid
-        number prefix, otherwise False.
-    """
-    if text == "":
-        return True
-    try:
-        float(text)
-        return True
-    except ValueError:
-        pass
-    try:
-        float(text + "0")
-        return True
-    except ValueError:
-        return False
-
-
-def is_plausible_string_start(text: str) -> bool:
-    """Check whether text can be the beginning of a JSON string.
-
-    Args:
-        text: Text generated so far.
-
-    Returns:
-        True if the text is empty or starts with a double quote.
-    """
-    return text == "" or text.startswith('"')
-
-
-def is_value_token_valid(
+def is_number_token_valid(
     already_written: str,
     token_text: str,
-    param_type: str,
+    space_allowed: bool = False,
 ) -> bool:
-    """Check whether a token is valid for a given parameter type.
+    """Check whether a token keeps a valid JSON number prefix.
 
     Args:
-        already_written: Value text generated so far.
+        already_written: Number text generated so far.
         token_text: Candidate token text.
-        param_type: Expected parameter type. Supported values are
-            "number", "string", and "boolean".
+        space_allowed: If ``True``, the token may start with the space
+            marker ``Ġ`` (the tokenizer merges the space with ``-``).
 
     Returns:
-        True if the candidate token keeps the value syntactically valid.
+        ``True`` if the concatenated text can still become a JSON number.
+    """
+    if space_allowed and token_text.startswith("Ġ"):
+        token_text = token_text[1:]
+        if not token_text:
+            return True
+
+    if not token_text:
+        return False
+
+    return bool(_NUMBER_PREFIX.match(already_written + token_text))
+
+
+def trim_to_complete_number(text: str) -> str:
+    """Remove trailing characters until the text is a complete JSON number.
+
+    Args:
+        text: Number text that may be incomplete (e.g. ``"1.5e"``).
+
+    Returns:
+        The longest complete JSON number prefix, or ``"0"`` if none.
+    """
+    while text and not _NUMBER_FULL.match(text):
+        text = text[:-1]
+
+    return text or "0"
+
+
+def choose_next_number_token(
+    logits: list[float],
+    already_written: str,
+    id_to_token: dict[int, str],
+    space_allowed: bool = False,
+) -> int:
+    """Choose the highest-scoring token valid for a number.
+
+    Args:
+        logits: Logits produced by the language model.
+        already_written: Number text generated so far.
+        id_to_token: Mapping from token IDs to token text.
+        space_allowed: Whether a leading ``Ġ`` is accepted.
+
+    Returns:
+        The ID of the highest-scoring valid token.
 
     Raises:
-        ValueError: If param_type is not supported.
+        ValueError: If no valid token is available.
     """
-    concatenated = already_written + token_text
+    filtered_logits = list(logits)
 
-    if param_type == "number":
-        return is_plausible_number_start(concatenated)
+    for token_id in range(len(logits)):
+        token_text = id_to_token.get(token_id)
 
-    if param_type == "string":
-        return is_plausible_string_start(concatenated)
+        if token_text is None:
+            filtered_logits[token_id] = float("-inf")
+            continue
 
-    if param_type == "boolean":
-        return len(get_valid_function_names(concatenated, ["true", "false"])) > 0
+        if not is_number_token_valid(
+            already_written, token_text, space_allowed
+        ):
+            filtered_logits[token_id] = float("-inf")
 
-    raise ValueError(f"Unknown param_type: {param_type}")
+    best_id = max(
+        range(len(filtered_logits)),
+        key=filtered_logits.__getitem__,
+    )
+
+    if filtered_logits[best_id] == float("-inf"):
+        raise ValueError("No valid number token available.")
+
+    return best_id
 
 
 def generate_number_value(
@@ -80,11 +101,11 @@ def generate_number_value(
     ids_list: list[int],
     id_to_token: dict[int, str],
 ) -> str:
-    """Generate a number value using constrained token decoding.
+    """Generate a JSON number using constrained token decoding.
 
-    Generation stops when the generated number reaches the maximum length,
-    when the model's unconstrained best token starts a JSON separator, or
-    when no valid number token can be generated.
+    Generation stops when the number is complete and the model's best
+    unconstrained token cannot continue it (e.g. ``,`` or ``}``), or when
+    the maximum length is reached.
 
     Args:
         model: Language model used to generate the value.
@@ -93,33 +114,39 @@ def generate_number_value(
         id_to_token: Mapping from token IDs to token text.
 
     Returns:
-        The generated number as a string.
+        The generated number as a valid JSON number string.
     """
-    written = ""
+    already_written = ""
     limit = 10
+    space_allowed = True
 
-    while len(written) < limit:
+    while len(already_written) < limit:
         logits = model.get_logits_from_input_ids(ids_list)
 
-        # Stop early if the model's unconstrained choice ends the number
-        raw_best_id = max(range(len(logits)), key=logits.__getitem__)
+        raw_best_id = max(
+            range(len(logits)),
+            key=logits.__getitem__,
+        )
         raw_best_text = id_to_token.get(raw_best_id, "")
-        if written and raw_best_text.startswith((",", "}")):
+
+        if _NUMBER_FULL.match(already_written) and not is_number_token_valid(
+            already_written, raw_best_text
+        ):
             break
 
-        # Pick the highest-scoring token that keeps the number valid
-        best_id, best_score = None, float("-inf")
-        for token_id, score in enumerate(logits):
-            token_text = id_to_token.get(token_id)
-            if token_text is None:
-                continue
-            if is_plausible_number_start(written + token_text) and score > best_score:
-                best_id, best_score = token_id, score
+        best_id = choose_next_number_token(
+            logits,
+            already_written,
+            id_to_token,
+            space_allowed,
+        )
 
-        if best_id is None:
-            break
+        token_text = id_to_token[best_id]
+        if space_allowed and token_text.startswith("Ġ"):
+            token_text = token_text[1:]
+        space_allowed = False
 
-        written += id_to_token[best_id]
+        already_written += token_text
         ids_list.append(best_id)
 
-    return written
+    return trim_to_complete_number(already_written)
