@@ -1,3 +1,0 @@
-[flake8]
-exclude = .venv,__pycache__,.mypy_cache,.git,data,llm_sdk
-max-line-length = 100

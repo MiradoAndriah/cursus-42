@@ -1,3 +1,5 @@
+"""Constrained decoding to turn prompts into function calls."""
+
 from .constrainer_bool import generate_bool_value
 from .constrainer_number import generate_number_value
 from .constrainer_string import generate_string_value

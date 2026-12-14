@@ -1,3 +1,5 @@
+"""Parsing of the function definitions and prompts JSON files."""
+
 import json
 from typing import Any, cast
 
@@ -58,11 +60,15 @@ def parser_json(file: str) -> list[FunctionDefinition]:
     result: list[FunctionDefinition] = []
 
     for element in data:
+        if not isinstance(element, dict):
+            raise ValueError("Each function definition must be a JSON object")
         try:
             func_def = FunctionDefinition(**element)
             result.append(func_def)
         except ValidationError as error:
-            raise ValueError(f"Invalid function definition: {error}") from error
+            raise ValueError(
+                f"Invalid function definition: {error}"
+            ) from error
 
     return result
 
@@ -91,6 +97,8 @@ def parser_prompts(file: str) -> list[Prompt]:
     result: list[Prompt] = []
 
     for element in data:
+        if not isinstance(element, dict):
+            raise ValueError("Each prompt must be a JSON object")
         try:
             prompt = Prompt(**element)
             result.append(prompt)

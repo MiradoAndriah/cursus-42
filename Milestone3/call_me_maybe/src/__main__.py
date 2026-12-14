@@ -40,9 +40,9 @@ def main() -> None:
     args = parser.parse_args()
     try:
         process_all_prompts(args.functions_definition, args.input, args.output)
-    except Exception as e:
-        print(e)
-        sys.exit()
+    except Exception as error:
+        print(f"Error: {error}", file=sys.stderr)
+        sys.exit(1)
 
 
 if __name__ == "__main__":

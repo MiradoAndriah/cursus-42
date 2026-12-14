@@ -1,6 +1,6 @@
-from llm_sdk import Small_LLM_Model
-
 """Constrained decoding helpers for building valid JSON function calls."""
+
+from llm_sdk import Small_LLM_Model
 
 
 def add_fixed_text(

@@ -1,37 +1,67 @@
+"""Constrained generation of JSON strings."""
+
 from llm_sdk import Small_LLM_Model
 
 from src.constrainer_func import add_fixed_text
 
+MAX_STRING_TOKENS = 150
+_JSON_ESCAPES = '"\\/bfnrt'
 
-def is_plausible_string_start(text: str) -> bool:
-    """Check whether text can be the beginning of a JSON string.
+
+def scan_token(
+    pending_escape: bool,
+    token_text: str,
+) -> tuple[str, bool, bool] | None:
+    """Check a token against the JSON string grammar.
 
     Args:
-        text: Text generated so far.
+        pending_escape: ``True`` if the previous character was a backslash.
+        token_text: Candidate token text (byte-level BPE, ``Ġ`` = space).
 
     Returns:
-        ``True`` if the text is empty or starts with a double quote,
-        otherwise ``False``.
+        ``None`` if the token would break the JSON string. Otherwise a tuple
+        ``(consumed, closed, pending_escape)``: the text kept in the string
+        (up to the closing quote), whether the closing quote was reached and
+        the new escape state.
     """
-    if text == "":
-        return True
+    if not token_text or (
+        token_text.startswith("<|") and token_text.endswith("|>")
+    ):
+        return None
 
-    return text.startswith('"')
+    consumed = ""
+
+    for char in token_text:
+        if pending_escape:
+            if char not in _JSON_ESCAPES:
+                return None
+            pending_escape = False
+        elif char == '"':
+            return consumed, True, False
+        elif char == "\\":
+            pending_escape = True
+        elif char == "Ġ":
+            char = " "
+        elif ord(char) < 32 or ord(char) > 126:
+            return None
+        consumed += char
+
+    return consumed, False, pending_escape
 
 
 def choose_next_string_token(
     logits: list[float],
-    already_written: str,
+    pending_escape: bool,
     id_to_token: dict[int, str],
 ) -> int:
-    """Choose the highest-scoring token valid for a string value.
+    """Choose the highest-scoring token valid inside a JSON string.
 
-    Tokens that would make the generated text invalid as a string prefix
-    are assigned negative infinity and cannot be selected.
+    Tokens that would make the string invalid JSON are assigned negative
+    infinity and cannot be selected.
 
     Args:
         logits: Logits produced by the language model.
-        already_written: String text generated so far.
+        pending_escape: ``True`` if the previous character was a backslash.
         id_to_token: Mapping from token IDs to token text.
 
     Returns:
@@ -45,13 +75,9 @@ def choose_next_string_token(
     for token_id in range(len(logits)):
         token_text = id_to_token.get(token_id)
 
-        if token_text is None:
-            filtered_logits[token_id] = float("-inf")
-            continue
-
-        candidate = already_written + token_text
-
-        if not is_plausible_string_start(candidate):
+        if token_text is None or scan_token(
+            pending_escape, token_text
+        ) is None:
             filtered_logits[token_id] = float("-inf")
 
     best_id = max(
@@ -72,8 +98,10 @@ def generate_string_value(
 ) -> str:
     """Generate a JSON string value using constrained token decoding.
 
-    The opening quote is added before token generation. Generation stops
-    when a second double quote is produced.
+    The opening quote is added before token generation. Only tokens that
+    keep a valid JSON string are allowed (no raw control characters, only
+    valid escapes). Generation stops at the closing quote or after
+    ``MAX_STRING_TOKENS`` tokens.
 
     Args:
         model: Language model used to generate the string.
@@ -82,30 +110,39 @@ def generate_string_value(
         id_to_token: Mapping from token IDs to token text.
 
     Returns:
-        The generated JSON string, with tokenizer whitespace markers
-        converted to regular spaces.
+        The generated string, with quotes, as valid JSON.
 
     Raises:
         ValueError: If no valid token can be selected.
     """
-    already_written = add_fixed_text(model, ids_list, '"')
+    add_fixed_text(model, ids_list, '"')
+    body = ""
+    pending_escape = False
 
-    while True:
+    for _ in range(MAX_STRING_TOKENS):
         logits = model.get_logits_from_input_ids(ids_list)
 
         best_id = choose_next_string_token(
             logits,
-            already_written,
+            pending_escape,
             id_to_token,
         )
 
-        token_text = id_to_token[best_id]
-        already_written += token_text
+        scanned = scan_token(pending_escape, id_to_token[best_id])
+        if scanned is None:
+            raise ValueError("No valid string token available.")
+
+        consumed, closed, pending_escape = scanned
+        body += consumed
+
+        if closed:
+            add_fixed_text(model, ids_list, consumed + '"')
+            return '"' + body + '"'
+
         ids_list.append(best_id)
 
-        if already_written.count('"') >= 2:
-            closing_quote_index = already_written.index('"', 1)
-            already_written = already_written[: closing_quote_index + 1]
-            break
+    if pending_escape:
+        body = body[:-1]
 
-    return already_written.replace("Ġ", " ")
+    add_fixed_text(model, ids_list, '"')
+    return '"' + body + '"'
