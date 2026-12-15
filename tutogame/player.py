@@ -6,8 +6,9 @@ from projectil import Projectil
 
 #class pour joueur
 class Player(pygame.sprite.Sprite):
-    def __init__(self):
+    def __init__(self, game):
         super().__init__()
+        self.game = game
         self.health = 100
         self.max_health = 100
         self.attack = 10
@@ -22,11 +23,12 @@ class Player(pygame.sprite.Sprite):
         self.rect.y = 500
 
     def mouv_rigth(self):
-        self.rect.x += self.deplacevitesse
+        if not self.game.check_collision(self, self.game.all_monster):
+            self.rect.x += self.deplacevitesse
 
     def mouv_left(self):
         self.rect.x -= self.deplacevitesse
 
     def launch_projectil(self):
         #lance de la projectil plusieur fois(ajouter dans group)
-        self.projectil.add(Projectil())
+        self.projectil.add(Projectil(self))

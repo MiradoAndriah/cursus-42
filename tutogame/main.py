@@ -27,6 +27,19 @@ while running:
     """applique l image de joueur"""
     screen.blit(game.player.image, game.player.rect)
 
+    """recuperer les projectil de jouer"""
+    for projectil in game.player.projectil:
+        projectil.move()
+    """appliquer l ensemble des image de mon groupe de projectil"""
+    game.player.projectil.draw(screen)
+
+    """recuperer les monstres"""
+    for monster in game.all_monster:
+        monster.forward()
+
+    """aplique les image de goupe monstre"""
+    game.all_monster.draw(screen)
+
 
     """VERIFIER quel touche presser"""
     if game.pressed.get(pygame.K_RIGHT) and game.player.rect.x + game.player.rect.width < screen.get_width():
@@ -47,7 +60,7 @@ while running:
             game.pressed[event.key] = True
 
             if event.key == pygame.K_SPACE:
-                game.player.projectil()
+                game.player.launch_projectil()
 
         #touche non presser
         elif event.type == pygame.KEYUP:
