@@ -12,7 +12,7 @@ class Player(pygame.sprite.Sprite):
         self.health = 100
         self.max_health = 100
         self.attack = 10
-        self.deplacevitesse = 1
+        self.deplacevitesse = 5
         """regouper le project pour le lancer plusieur fois"""
         self.projectil = pygame.sprite.Group()
         self.image = pygame.image.load('assets/player.png')

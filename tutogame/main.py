@@ -20,6 +20,9 @@ game = Game()
 """pour garder la fenetre ouvert"""
 running = True
 
+clock = pygame.time.Clock()
+FPS = 60
+
 while running:
     """Affiche l'arrière-plan (BG) en haut à gauche de l'écran (0, 0)."""
     screen.blit(BG, (0, -200))
@@ -49,6 +52,8 @@ while running:
 
     """Mis a jour de display"""
     pygame.display.flip()
+    clock.tick(FPS)
+
     for event in pygame.event.get():
         if event.type == pygame.QUIT:
             running = False

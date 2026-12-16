@@ -14,7 +14,7 @@ class Monster(pygame.sprite.Sprite):
         self.rect = self.image.get_rect()
         self.rect.x = 1000
         self.rect.y = 540
-        self.speed_deplace = 1
+        self.speed_deplace = 2
 
    
     def forward(self):

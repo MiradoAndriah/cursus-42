@@ -7,7 +7,7 @@ class Projectil(pygame.sprite.Sprite):
     def __init__(self, player):
         super().__init__()
         self.player = player
-        self.speed = 1
+        self.speed = 10
         self.image = pygame.image.load('assets/projectile.png')
         """redimensionner une image"""
         self.image = pygame.transform.scale(self.image,(50, 50))
@@ -27,7 +27,7 @@ class Projectil(pygame.sprite.Sprite):
     def move(self):
         self.rect.x += self.speed
         self.rotate()
-        if not self.player.game.check_collision(self, self.player.game.all_monster):
+        if self.player.game.check_collision(self, self.player.game.all_monster):
             self.remove()
 
         if self.rect.x > 1080:
