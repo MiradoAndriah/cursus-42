@@ -1,31 +1,35 @@
-PYTHON ?= python3
-MAP ?= maps/easy_fork.txt
-ARGS ?=
+PYTHON     = python3
+VENV       = .venv
+ACTIVATE   = $(VENV)/bin/activate
+PIP        = $(VENV)/bin/pip
+EXEC       = $(VENV)/bin/python
+MAIN       = simulation.py
+SRC        = get_data.py \simulation.py \parsing.py \parsing_valid_format.py \sheduler.py \py_game.py
+MAP   = "maps/easy/02_simple_fork.txt"
 
-.PHONY: install run debug clean lint lint-strict test
+run: install
+	$(EXEC) $(MAIN) $(MAP)
 
-install:
-	$(PYTHON) -m pip install -r requirements.txt
+install: $(ACTIVATE)
 
-run:
-	$(PYTHON) main.py $(MAP) $(ARGS)
+$(ACTIVATE):
+	$(PYTHON) -m venv $(VENV)
+	$(PIP) install --upgrade pip
+	$(PIP) install flake8 mypy pygame flake8-docstrings
 
-debug:
-	$(PYTHON) -m pdb main.py $(MAP) $(ARGS)
+debug: install
+	$(EXEC) -m pdb $(MAIN) $(MAP)
+
+lint: install
+	$(EXEC) -m flake8 $(SRC)
+	$(EXEC) -m mypy --warn-return-any --warn-unused-ignores \
+		--ignore-missing-imports --disallow-untyped-defs \
+		--check-untyped-defs $(SRC)
 
 clean:
-	find . -type d -name "__pycache__" -prune -exec rm -rf {} +
-	rm -rf .mypy_cache .pytest_cache
+	find . -type f -name "*.pyc" -delete
+	find . -type d -name "__pycache__" -exec rm -rf {} +
+	find . -type d -name ".mypy_cache" -exec rm -rf {} +
+	rm -rf $(VENV)
 
-lint:
-	flake8 .
-	mypy . --warn-return-any --warn-unused-ignores \
-		--ignore-missing-imports --disallow-untyped-defs \
-		--check-untyped-defs
-
-lint-strict:
-	flake8 .
-	mypy . --strict
-
-test:
-	$(PYTHON) -m pytest tests -q
+.PHONY: install run debug lint clean
